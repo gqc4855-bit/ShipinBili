@@ -4,7 +4,7 @@
 
 ## 安装
 
-1. 在 [Releases](https://github.com/gqc4855-bit/ShipinBili/releases/latest) 下载 `ShipinBili-1.6.0.zip`，解压到打算长期保留的文件夹。
+1. 在 [Releases](https://github.com/gqc4855-bit/ShipinBili/releases/latest) 下载 `ShipinBili-1.6.2.zip`，解压到打算长期保留的文件夹。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式。
 3. 选择「加载已解压的扩展程序」，选中含有 `manifest.json` 的 `ShipinBili` 文件夹。
 4. 刷新 [B 站](https://www.bilibili.com/)，点击右下角的「刷视频」或浏览器工具栏里的扩展图标。
@@ -23,7 +23,9 @@
 | 点击头像或作者名 | 在新标签页打开 UP 主空间 |
 | Esc | 依次退出图片预览、评论区或刷视频模式 |
 
-左侧是点赞、点踩、投币和收藏，右侧是评论和原视频。点踩会向 B 站反馈「不感兴趣」。投币需要二次确认，提交后无法撤回。
+左侧是点赞、不感兴趣、投币和收藏，右侧是评论和原视频。点击「不感兴趣」会立即跳到下一条。登录后，扩展会在后台通过 B 站的 `POST /x/web-interface/feedback/dislike` 接口发送反馈。未登录时只跳过。投币需要二次确认，提交后无法撤回。
+
+鼠标移出页面或静止约 5 秒后，标题、侧边按钮、进度条和弹幕栏会同步淡出。鼠标移回或再次移动时，控件会同步淡入。
 
 评论区在右侧展开，滚轮可在评论区内独立滚动。点开配图可查看原生大图。展开评论后播放控件保持显示。
 

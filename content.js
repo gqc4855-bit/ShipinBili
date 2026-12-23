@@ -93,10 +93,15 @@ footer .rail{position:absolute;top:0;transform:translateY(-50%);display:flex;fle
 .rail.right{right:calc(var(--edge) + 2px);gap:clamp(5px,1.6vh,16px);--circle:51px;--glyph:25px}
 footer .rail>*{display:grid;place-items:center;pointer-events:auto;background:none!important;border:0;box-shadow:none;width:auto;height:auto;padding:3px;line-height:1}
 footer .rail.right>*{width:max(52px,calc(var(--circle) + 5px));padding:2px}
-footer .rail span{display:grid;place-items:center;border:1px solid #ffffff42;border-radius:50%;background:#14161ec2;box-shadow:0 2px 9px #0003;width:var(--circle);height:var(--circle);transition:background .15s,transform .15s}
+footer .rail span{display:grid;place-items:center;border:1px solid #ffffff42;border-radius:50%;background:#14161ec2;box-shadow:0 2px 9px #0003;width:var(--circle);height:var(--circle);position:relative;transition:background .07s,transform .08s}
 footer .rail button[aria-pressed=true] span{background:#fb7299;color:white}
 footer .rail>*:hover span{background:#5b3544;color:#ffb5cc;transform:scale(1.05)}
 footer .rail.left>*:hover span{transform:scale(1.06)}
+footer .rail>*:active span,footer .rail.left>*:active span{transform:scale(.9);background:#fb7299;color:white;transition:none}
+footer .rail button[aria-busy=true] span::after{content:"";position:absolute;inset:-3px;border:2px solid #fb7299;border-top-color:transparent;border-radius:50%;animation:spPending .7s linear infinite;pointer-events:none}
+@keyframes spPending{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){footer .rail button[aria-busy=true] span::after{animation:none}}
+header button:active,#form button:active,#fold:active{filter:brightness(1.4);transition:none}
 footer .rail svg{display:block;width:var(--glyph);height:var(--glyph)}
 .quiet footer .rail>*{pointer-events:none}
 @media(max-width:720px){footer .rail:is(.left,.right){--circle:41px}.rail.right{gap:11px}}
@@ -111,7 +116,7 @@ footer .rail svg{display:block;width:var(--glyph);height:var(--glyph)}
 <main></main><button id="fold" hidden aria-label="收起评论" title="收起评论">×</button>
 <footer><div class="rail left">
 <button id="like" title="点赞" aria-label="点赞"><span>${icon('more')}</span></button>
-<button id="dislike" title="点踩 · 向 B 站反馈不感兴趣" aria-label="点踩"><span>${icon('less')}</span></button>
+<button id="dislike" title="不感兴趣 · 跳过这条视频" aria-label="不感兴趣并跳过"><span>${icon('less')}</span></button>
 <button id="coin" title="投币" aria-label="投币"><span>${icon('coin')}</span></button>
 <button id="fav" title="收藏" aria-label="收藏"><span>${icon('star')}</span></button>
 </div><div class="rail right"><button id="comments" title="评论" aria-label="评论"><span>${icon('chat')}</span></button>
@@ -194,61 +199,123 @@ function slideCaption(box,i){
   el('div',i.title,meta).className='name';
   return avatar
 }
+function setBusy(s,id,busy){
+  const item=s.item;
+  if(busy)(item.pending??=new Set()).add(id);
+  else item.pending?.delete(id);
+  if(current?.item===item)$(id).setAttribute('aria-busy',String(busy))
+}
+// A response may arrive after sliding away and back. Never update a different video.
+function setReaction(s,id,value,edited=false){
+  if(edited)s.edited.add(id);
+  s[id]=value;
+  if(current?.item!==s.item)return;
+  if(edited)current.edited.add(id);
+  current[id]=value;
+  mark(id,value)
+}
 function initActions(s){
   const i=s.item;
-  s.aid=Number(i.aid||i.id);s.busy=false;
-  for(const id of ['like','dislike','coin','fav','comments']){$(id).disabled=false;mark(id,false)}
-  mark('dislike',i.dismissed);
-  s.relation=cookie('bili_jct')?api('web-interface/archive/relation',{bvid:s.id}).then(r=>{
-    if(current!==s)return;
-    s.like=!!r.like;s.coins=Number(r.coin)||0;
-    mark('like',s.like);mark('fav',r.favorite);mark('coin',s.coins);
-  }).catch(()=>{}):Promise.resolve()
+  s.aid=Number(i.aid||i.id);s.edited=new Set();
+  for(const id of ['like','dislike','coin','fav','comments']){
+    $(id).setAttribute('aria-busy',String(!!i.pending?.has(id)));
+    mark(id,id==='dislike'&&i.dismissed)
+  }
+  if(!cookie('bili_jct'))return;
+  s.relation=api('web-interface/archive/relation',{bvid:s.id}).then(r=>{
+    if(current===s)for(const [id,value] of [['like',!!r.like],['coin',Number(r.coin)||0],['fav',!!r.favorite]]){
+      if(!s.edited.has(id))setReaction(s,id,value)
+    }
+    return r
+  }).catch(()=>{})
 }
-async function action(id){
-  const s=current;if(!s||s.busy)return;
-  if(!panel.hidden&&panel.dataset.kind===id){dismiss();return}
-  dismiss();
-  if(id==='comments'){comments(!discuss);return}
-  if(!cookie('bili_jct')){toast('请先登录 B 站，再进行操作');return}
-  const rev=revision;
-  s.busy=true;
+async function toggleLike(s){
+  setBusy(s,'like',true);
+  const token=session,account=cookie('DedeUserID');
+  let before;
   try{
-    await s.relation;if(current!==s||rev!==revision)return;
-    const aid=s.aid;
-    if(!aid)throw Error('未获取到视频编号，请在原视频操作');
-    if(id==='like'){
-      if(s.like===undefined){
+    if(s.like===undefined){
+      // Keep an early click tied to the original video even if the user scrolls on.
+      const relation=await s.relation;
+      if(token!==session||cookie('DedeUserID')!==account)return;
+      if(relation)s.like=!!relation.like;
+      else{
         const result=await api('web-interface/archive/has/like',{bvid:s.id});
-        if(current!==s||rev!==revision)return;
+        if(token!==session||cookie('DedeUserID')!==account)return;
         s.like=Number(result)===1
       }
-      await api('web-interface/archive/like',{bvid:s.id,like:s.like?2:1},true);
-      if(current===s){s.like=!s.like;mark('like',s.like);toast(s.like?'已点赞':'已取消点赞')}
     }
-    if(id==='dislike'){
-      if(s.item.dismissed){toast('这条视频已反馈不感兴趣');return}
-      await api('web-interface/feedback/dislike',{app_id:100,platform:5,from_spmid:'',spmid:'333.1007.0.0',goto:'av',id:aid,mid:s.item.owner?.mid||0,track_id:s.item.track_id||'',feedback_page:1,reason_id:1},true,true);
-      s.item.dismissed=true;
-      if(current===s){mark(id,true);toast('已向 B 站反馈不感兴趣')}
-    }
+    before=s.like;
+    setReaction(s,'like',!before,true);
+    await api('web-interface/archive/like',{bvid:s.id,like:before?2:1},true);
+    if(current!==s&&current?.item===s.item)setReaction(s,'like',!before,true);
+    if(current?.item===s.item)toast(before?'已取消点赞':'已点赞')
+  }catch(e){
+    if(before!==undefined)setReaction(s,'like',before,true);
+    if(current?.item===s.item)toast(e.message)
+  }finally{setBusy(s,'like',false)}
+}
+let lastSkip=-Infinity;
+async function skipVideo(s){
+  const now=performance.now();
+  if(now-lastSkip<320||busy)return;
+  lastSkip=now;
+  const item=s.item,token=session,aid=s.aid;
+  const loggedIn=!!cookie('bili_jct');
+  const send=loggedIn&&aid&&!item.dismissed&&!item.pending?.has('dislike');
+  if(send)setBusy(s,'dislike',true);
+  // Start the slide in this click handler. The server response never drives navigation.
+  const switched=move(1);
+  if(!send){
+    await switched;
+    if(token===session&&current!==s&&!item.dismissed&&(!loggedIn||!aid))
+      toast(loggedIn?'已跳过，缺少视频编号，未发送反馈':'已跳过，登录后才能向 B 站反馈');
+    return
+  }
+  try{
+    await api('web-interface/feedback/dislike',{app_id:100,platform:5,from_spmid:'',spmid:'333.1007.0.0',goto:'av',id:aid,mid:item.owner?.mid||0,track_id:item.track_id||'',feedback_page:1,reason_id:1},true,true);
+    item.dismissed=true;
+    if(current?.item===item)mark('dislike',true)
+  }catch(e){
+    await switched;
+    if(token===session&&dlg.open)toast((current?.item===item?'':'已跳过，')+'“不感兴趣”反馈未确认，'+e.message)
+  }finally{setBusy(s,'dislike',false)}
+}
+async function action(id){
+  const s=current;if(!s)return;
+  if(!panel.hidden&&panel.dataset.kind===id){dismiss();return}
+  if(id!=='dislike'&&s.item.pending?.has(id))return;
+  if(!panel.hidden)dismiss();
+  wake();
+  if(id==='comments'){comments(!discuss);return}
+  if(id==='dislike')return skipVideo(s);
+  if(!cookie('bili_jct')){toast('请先登录 B 站，再进行操作');return}
+  if(id==='like')return toggleLike(s);
+  const aid=s.aid;
+  const token=popup(id,id==='coin'?'给这条视频投币':'选择收藏夹');
+  try{
     if(id==='coin'){
-      popup(id,'给这条视频投币');
+      if(s.coin===undefined){
+        body.textContent='正在读取投币状态…';
+        await s.relation;
+        if(token!==revision||current!==s)return
+      }
       body.textContent='投币后无法撤回。请选择要投入的硬币数量。';
       for(const n of [1,2]){
-        if(n+(s.coins||0)>2)continue;
+        if(n+(s.coin||0)>2)continue;
         confirmButton(s,'确认投 '+n+' 枚',async()=>{
           await api('web-interface/coin/add',{bvid:s.id,multiply:n,select_like:0},true);
-          if(current===s){s.coins=(s.coins||0)+n;mark('coin',true)}
+          setReaction(s,'coin',(s.coin||0)+n,true);
           return '已投入 '+n+' 枚硬币'
         })
       }
       if(!form.children.length)body.textContent='该视频已投满 2 枚硬币。'
     }
     if(id==='fav'){
-      const token=popup(id,'选择收藏夹');body.textContent='读取收藏夹…';
+      if(!aid)throw Error('未获取到视频编号，请在原视频操作');
+      body.textContent='读取收藏夹…';
       const r=await api('v3/fav/folder/created/list-all',{up_mid:cookie('DedeUserID'),type:2,rid:aid});
-      if(token!==revision)return;
+      if(token!==revision||current!==s)return;
       body.textContent='';
       const boxes=(r.list||[]).map(folder=>{
         const label=el('label','',body),box=el('input','',label);box.type='checkbox';box.value=folder.id;
@@ -262,27 +329,28 @@ async function action(id){
         const ids=v=>changes.filter(b=>b.checked===v).map(b=>b.value).join(',');
         const selected=boxes.some(b=>b.checked);
         await api('v3/fav/resource/deal',{rid:aid,type:2,add_media_ids:ids(true),del_media_ids:ids(false)},true);
-        if(current===s)mark('fav',selected);
+        setReaction(s,'fav',selected,true);
         return selected?'收藏已更新':'已取消收藏'
       })
     }
-  }catch(e){if(current===s){if(panel.dataset.kind==='fav'&&!panel.hidden)body.textContent=e.message;toast(e.message)}}
-  finally{s.busy=false}
+  }catch(e){if(current===s&&token===revision){body.textContent=e.message;toast(e.message)}}
 }
-function confirmButton(s,label,fn,stay=false){
-  const token=revision,b=el('button',label,form);
+function confirmButton(s,label,fn){
+  const token=revision,id=panel.dataset.kind,b=el('button',label,form);
   b.onclick=async()=>{
-    if(token!==revision||current!==s||s.busy)return;
-    s.busy=true;const controls=[...panel.querySelectorAll('input,textarea,#form button')];
+    if(token!==revision||current!==s||s.item.pending?.has(id))return;
+    setBusy(s,id,true);b.textContent='提交中…';
+    const controls=[...panel.querySelectorAll('input,textarea,#form button')];
     controls.forEach(n=>n.disabled=true);
     try{
       const result=await fn();
       if(current!==s||token!==revision)return;
-      if(!stay)dismiss();toast(result)
+      dismiss();toast(result)
     }catch(e){if(current===s)toast(e.message+'，请核对后再试')}
-    finally{s.busy=false;controls.forEach(n=>n.disabled=false)}
+    finally{setBusy(s,id,false);b.textContent=label;controls.forEach(n=>n.disabled=false)}
   }
 }
+
 let discuss=false;
 const pool=new Map(), START_SECONDS=4, BURST_MS=8000, RETAIN_MS=10000;
 const mediaSelector='.bpx-player-video-wrap video,#bilibili-player video,.bpx-player-container video';
@@ -410,10 +478,12 @@ function takeWarm(n){
   return w
 }
 
-let restFrame=0,restRoot=null,fadeLayers=[];
+let restFrame=0,restRoot=null,fadeLayers=[],fadeTarget=1,fadeProgress=1;
 function syncRest(hidden){
   const root=current?.frame.contentDocument?.documentElement;
-  if(hidden&&restFrame&&restRoot===root&&!document.hidden)return;
+  const target=hidden?0:1;
+  if(restFrame&&restRoot===root&&fadeTarget===target&&!document.hidden&&current)return;
+  const from=restFrame&&restRoot===root?fadeProgress:(dlg.classList.contains('quiet')?0:1);
   function reset(){
     if(!restFrame)return;
     cancelAnimationFrame(restFrame);restFrame=0;
@@ -428,21 +498,24 @@ function syncRest(hidden){
     reset();dlg.classList.toggle('quiet',hidden);
     root?.classList.toggle('sp-rest',hidden)
   }
-  if(!hidden||document.hidden||dlg.classList.contains('quiet'))return finish();
-  // The iframe and host can have different CSS animation clocks.
+  if(!current||document.hidden||from===target)return finish();
+  // Drive both documents from one clock, reversing at the last displayed frame.
   const start=performance.now();
+  fadeTarget=target;
   restRoot=root;
   fadeLayers=[ui.querySelector('header'),ui.querySelector('footer'),current?.frame.parentElement?.querySelector('.meta'),
     ...(current?.root?.querySelectorAll('.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap')||[])].filter(Boolean);
+  dlg.classList.remove('quiet');root?.classList.remove('sp-rest');
   dlg.classList.add('sp-fading');root?.classList.add('sp-fading');
   const render=now=>{
-    const t=Math.max(0,(now-start)/200);
-    if(t>=1)return finish();
-    const alpha=String(1-t*t*(3-2*t));
+    const delta=Math.max(0,now-start)/200;
+    if(delta>=Math.abs(target-from))return finish();
+    const t=fadeProgress=from+(hidden?-delta:delta);
+    const alpha=String(t*t*(3-2*t));
     for(const layer of fadeLayers)layer.style.setProperty('--sp-alpha',alpha);
     restFrame=requestAnimationFrame(render)
   };
-  restFrame=requestAnimationFrame(render)
+  render(start)
 }
 function onLeave(e){
   if(current?.scrubbing)return;
@@ -554,16 +627,6 @@ function layoutControls(s){
   const r=s.root,mid=s.mid;
   if(!mid)return;
   const rect=mid.getBoundingClientRect(),left=rect.left+8,width=Math.max(0,rect.width-16);
-  // Match the actual button bottoms even when Bilibili changes icon sizes.
-  const button=s.btn,dm=s.dm;
-  if(button&&dm&&width>=86){
-    const a=button.getBoundingClientRect(),b=dm.getBoundingClientRect();
-    if(a.height&&b.height&&Math.abs(b.bottom-a.bottom)>.05){
-      const shift=parseFloat(r.style.getPropertyValue('--sp-button-shift'))||0;
-      const next=shift+b.bottom-a.bottom;
-      if(Math.abs(next)<=16)r.style.setProperty('--sp-button-shift',next+'px')
-    }
-  }
   if(s.layout===left+':'+width)return;
   s.layout=left+':'+width;
   r.style.setProperty('--sp-left',left+'px');r.style.setProperty('--sp-width',width+'px');
@@ -601,7 +664,7 @@ function comments(on){
 }
 
 
-for(const id of ['like','dislike','coin','fav','comments'])$(id).onclick=()=>action(id);
+for(const id of ['like','dislike','coin','fav','comments'])$(id).onclick=e=>{if(id==='dislike'&&e.detail>1)return;action(id)};
 
 
 function setAuto(v){auto=v;$('auto').setAttribute('aria-pressed',String(v))}
@@ -772,7 +835,12 @@ body:has([data-sp-discuss]) .pswp.pswp--open{display:block!important;position:fi
 [data-sp-root] .bpx-player-shadow-progress-area{display:none!important}
 [data-sp-root] .bpx-player-control-wrap{bottom:0!important;height:72px!important;overflow:visible!important}
 [data-sp-root] .bpx-player-control-entity{position:absolute!important;inset:auto 0 0!important;height:72px!important;width:100%!important}
-[data-sp-root] .bpx-player-control-bottom{position:absolute!important;inset:auto 0 calc(16px - var(--sp-button-shift,0px))!important;height:35px!important;width:100%!important}
+/* Anchor the row to the same baseline as the centered 24px danmaku setting.
+   Never use a transient hover/resize rectangle to reposition the entire row. */
+[data-sp-root] .bpx-player-control-bottom{position:absolute!important;inset:auto 0 16px!important;height:35px!important;width:100%!important;margin:0!important}
+[data-sp-root] :is(.bpx-player-control-bottom-left,.bpx-player-control-bottom-right){display:flex!important;box-sizing:border-box!important;align-items:flex-end!important;height:35px!important;padding-bottom:5.5px!important;transform:none!important;transition:none!important}
+[data-sp-root] .bpx-player-control-bottom .bpx-player-ctrl-btn{align-self:flex-end!important;margin-block:0!important}
+[data-sp-root] .bpx-player-dm-root .bpx-player-dm-setting{height:24px!important;align-self:center!important;margin-block:0!important}
 [data-sp-root] .bpx-player-control-top{position:absolute!important;inset:auto 0 58px!important;width:100%!important;height:14px!important;z-index:5!important}
 [data-sp-root] .bpx-player-progress-area{position:absolute!important;inset:0 12px!important;height:14px!important;width:auto!important;margin:0!important;padding:0!important;box-sizing:border-box!important;touch-action:none!important;cursor:pointer}
 [data-sp-root] .bpx-player-progress-wrap{width:100%!important;height:14px!important;pointer-events:auto!important}
@@ -786,7 +854,8 @@ body:has([data-sp-discuss]) .pswp.pswp--open{display:block!important;position:fi
 [data-sp-root] .bpx-player-sending-bar,[data-sp-root] .bpx-player-dm-root{margin:0!important;padding:0!important;width:100%!important;min-width:0!important;height:35px!important;display:flex!important;align-items:center!important;justify-content:center!important;color:white!important;background:none!important;border:none!important}
 [data-sp-root] .bpx-player-video-inputbar{min-width:0!important;max-width:450px!important;border-radius:16px!important;overflow:visible!important;background:#24252bcf!important;color:white!important}
 [data-sp-root] .bpx-player-dm-root :is(.bpx-player-dm-switch,.bpx-player-dm-setting){filter:brightness(1.45);flex:none!important}
-[data-sp-root] .bpx-player-control-mask{height:180px!important;bottom:0!important;background:linear-gradient(transparent,#000c)!important}
+/* Keep contrast behind the buttons without shading the picture above the seek bar. */
+[data-sp-root] .bpx-player-control-mask{top:auto!important;bottom:0!important;height:58px!important;background:linear-gradient(transparent,#000c)!important;box-shadow:none!important;filter:none!important;overflow:hidden!important;pointer-events:none!important}
 [data-sp-root][data-narrow] .bpx-player-video-inputbar{display:none!important}
 [data-sp-root][data-tight] .bpx-player-sending-area{left:12px!important;bottom:72px!important;width:80px!important}
 [data-sp-discuss]{scrollbar-width:auto!important;display:block!important;visibility:visible!important;pointer-events:auto!important;position:fixed!important;inset:0 0 0 auto!important;width:min(100vw,var(--rail))!important;height:100vh!important;animation:spSlide .2s ease-out;box-shadow:-8px 0 25px #0004;margin:0!important;overflow:auto!important;overscroll-behavior:contain!important;padding:68px 16px 32px!important;overflow-x:hidden!important;background:var(--bg1,#fff)!important;box-sizing:border-box!important;z-index:2147483647!important}
@@ -814,14 +883,12 @@ body:has([data-sp-discuss]) .pswp.pswp--open{display:block!important;position:fi
       const src=d.querySelector('.up-avatar img,.up-info-container img,.up-info img')?.src;
       if(src?.startsWith('https://'))setAvatar(state.avatar,src);
     }
-    if(!state.mid?.isConnected||!state.dm?.isConnected||!state.btn?.isConnected||state.roRoot!==player){
+    if(!state.mid?.isConnected||state.roRoot!==player){
       state.roRoot=player;
       state.ro?.disconnect();
       state.mid=player.querySelector('.bpx-player-control-bottom-center');
-      state.dm=player.querySelector('.bpx-player-dm-setting');
-      state.btn=player.querySelector('.bpx-player-control-bottom-left .bpx-player-ctrl-btn');
       state.ro ||= new ResizeObserver(()=>{if(!signal.aborted)layoutControls(state)});
-      for(const el of [player,state.mid,state.dm,state.btn])if(el)state.ro.observe(el);
+      for(const el of [player,state.mid])if(el)state.ro.observe(el);
       layoutControls(state)
     }
 
@@ -881,7 +948,7 @@ async function move(dir){
 let scope,priorFullscreen;
 function open(){
   if(dlg.open)return;
-  session++;scope=new AbortController();lastWheel=-Infinity;locked=false;delta=0;
+  session++;lastSkip=-Infinity;scope=new AbortController();lastWheel=-Infinity;locked=false;delta=0;
   priorFullscreen=document.fullscreenElement;
   paused=Array.from(document.querySelectorAll('video')).filter(v=>!v.paused);
   paused.forEach(v=>v.pause());

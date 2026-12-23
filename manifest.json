@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "B站抖音版",
-  "version": "1.6.0",
+  "version": "1.6.2",
   "description": "滚轮或 W / S 浏览 B 站推荐，保留原生画质与弹幕控件。",
   "permissions": [
     "storage"
