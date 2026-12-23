@@ -1,0 +1,10 @@
+# Local settings and generated files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.zip
+*.log
+.env
+.env.*
+node_modules/
