@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "B站抖音版",
-  "version": "1.6.2",
+  "version": "1.6.4",
   "description": "滚轮或 W / S 浏览 B 站推荐，保留原生画质与弹幕控件。",
   "permissions": [
     "storage"
@@ -20,10 +20,14 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://www.bilibili.com/*"],
+      "matches": [
+        "https://www.bilibili.com/*"
+      ],
       "world": "MAIN",
       "run_at": "document_start",
-      "js": ["bindings.js"]
+      "js": [
+        "bindings.js"
+      ]
     },
     {
       "matches": [

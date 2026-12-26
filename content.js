@@ -16,6 +16,8 @@ const paths={
  play:'M6 4v16l14-8z',volume:'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14',
  expand:'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5'};
 const icon=(id,size=18)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(id==='wave'?2.6:1.8)+'"><path d="'+paths[id]+'"/></svg>';
+const PANEL_MIN=390,PANEL_VW=34,PANEL_MAX=550;
+const panelWidth='clamp('+PANEL_MIN+'px,'+PANEL_VW+'vw,'+PANEL_MAX+'px)';
 const host=document.createElement('div');
 const ui=host.attachShadow({mode:'closed'});
 ui.innerHTML=`<style>
@@ -24,7 +26,7 @@ button,a{display:inline-flex;align-items:center;justify-content:center;gap:7px;b
 button:hover,a:hover{background:#ffffff30}button:disabled{opacity:.35}
 #launch{position:fixed;bottom:8vh;right:20px;background:#161921ee;box-shadow:0 3px 18px #0003;z-index:2147483646}
 svg{color:#fb7299}
-dialog{scrollbar-width:none!important;scrollbar-gutter:auto!important;background:#08090c;color:white;position:fixed;inset:0;margin:0;border:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;font:14px system-ui;overscroll-behavior:none}
+dialog{--rail:${panelWidth};scrollbar-width:none!important;scrollbar-gutter:auto!important;background:#08090c;color:white;position:fixed;inset:0;margin:0;border:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;font:14px system-ui;overscroll-behavior:none}
 dialog::backdrop{background:black}
 header,footer{display:flex;align-items:center;gap:10px;padding:0 20px;position:absolute;width:100%;height:56px;z-index:2;background:#101217}
 header{top:0}footer{bottom:0}b{font-size:17px}small{color:#a8afb9;font-size:13px;white-space:nowrap}
@@ -62,9 +64,10 @@ textarea{flex:1;min-width:0;background:#ffffff10;resize:vertical;border:1px soli
 @media(max-width:490px){footer .rail>*{padding:0}}
 @media(max-height:520px){footer{bottom:76px}aside,aside[data-kind=comments]{bottom:10px;top:12px;max-height:none}}
 .meta{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;column-gap:12px;backdrop-filter:none;box-shadow:none;text-shadow:none}
-.owner{display:contents}.owner span,.name,.owner{text-shadow:none!important}.owner span{justify-self:start;line-height:1.1;pointer-events:auto}
-.owner img{position:static;opacity:1!important;grid-row:1/3;width:46px;height:46px;border-radius:50%;pointer-events:auto;object-fit:cover;background:#fff}
-.name{grid-column:2;font-size:20px;line-height:1.32;margin-top:4px;line-break:anywhere;text-indent:0;font-weight:400}
+.owner{display:contents}.owner span,.name,.owner{text-shadow:none!important}.owner span{grid-column:2;grid-row:1;justify-self:start;line-height:1.1;pointer-events:auto}
+.owner img{position:static;opacity:0!important;grid-row:1/3;width:46px;height:46px;border-radius:50%;pointer-events:auto;object-fit:cover;background:#fff}
+.owner img[data-loaded]{opacity:1!important}
+.name{grid-column:2;grid-row:2;font-size:20px;line-height:1.32;margin-top:4px;line-break:anywhere;text-indent:0;font-weight:400}
 header{background:none;text-shadow:0 1px 5px black,0 0 10px black}
 header:after{display:none}
 header,footer,.meta{transition:none}
@@ -78,22 +81,30 @@ footer button[aria-pressed=true]{background:#fb7299;color:white;border-color:#fb
 footer .rail>*:hover{background:#5b3544;color:#ffb5cc;border-color:#fb7299}
 @media(max-width:540px){footer .rail>*{font-size:12px;gap:3px}.owner img{width:34px;height:34px}.meta{max-width:94%;top:58px}}
 @media(max-height:500px){.meta{font-size:12px}.name{-webkit-line-clamp:1}}
-.sp-fading :is(header,footer,.meta){opacity:var(--sp-alpha,1)!important;transition:none!important}
+.sp-fade-in :is(header,footer,.meta){animation:spFadeIn .2s ease-in-out both!important}
+.sp-fade-out :is(header,footer,.meta){animation:spFadeOut .2s ease-in-out both!important}
+@keyframes spFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes spFadeOut{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.sp-fade-in :is(header,footer,.meta),.sp-fade-out :is(header,footer,.meta){animation-duration:0s!important}}
+.quiet :is(header,footer,.meta) *{pointer-events:none!important}
 .viewing-photo :is(header,footer,.meta,#fold,#notice){display:none!important}
 
 #fold{position:absolute;right:42px;top:28px;z-index:6;height:37px;width:37px;border-radius:50%;padding:0;background:#24252bde;font:29px/1 Arial}
-.with-comments header,.with-comments footer{width:calc(100% - var(--rail))}
+.with-comments header,.with-comments .rail.right{translate:calc(-1 * var(--rail)) 0;transition:translate .2s ease-out}
+.with-comments #fold{animation:spFold .2s ease-out both}
+@keyframes spFold{from{transform:translateX(var(--rail))}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.with-comments header,.with-comments .rail.right{transition:none!important}.with-comments #fold{animation:none!important}}
 .with-comments .meta{max-width:min(calc(66.6667vw - 9px),calc(100% - var(--rail) - 290px))}
 @media(max-width:1120px){.with-comments header small{display:none}.with-comments footer .rail>*{font-size:12px;gap:4px}}
 @media(max-width:940px){.with-comments header b{display:none}.with-comments header{padding:0 8px;gap:5px}.with-comments header button{padding:0 9px}}
 @media(max-width:810px){.with-comments header,.with-comments footer,.with-comments .meta{visibility:hidden;pointer-events:none}.with-comments :is(header,footer,.meta) *{pointer-events:none}}
 footer{position:absolute;top:50%;bottom:auto;left:0;height:0;display:block;padding:0;background:none;pointer-events:none}
 footer .rail{position:absolute;top:0;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none;--edge:10px}
-.rail.left{left:var(--edge);gap:18px;--circle:47px;--glyph:24px}
-.rail.right{right:calc(var(--edge) + 2px);gap:clamp(5px,1.6vh,16px);--circle:51px;--glyph:25px}
+.rail.left{left:var(--edge);gap:18px;--circle:51px;--glyph:28px}
+.rail.right{right:calc(var(--edge) + 2px);gap:clamp(5px,1.6vh,16px);--circle:55px;--glyph:29px}
 footer .rail>*{display:grid;place-items:center;pointer-events:auto;background:none!important;border:0;box-shadow:none;width:auto;height:auto;padding:3px;line-height:1}
 footer .rail.right>*{width:max(52px,calc(var(--circle) + 5px));padding:2px}
-footer .rail span{display:grid;place-items:center;border:1px solid #ffffff42;border-radius:50%;background:#14161ec2;box-shadow:0 2px 9px #0003;width:var(--circle);height:var(--circle);position:relative;transition:background .07s,transform .08s}
+footer .rail span{display:grid;place-items:center;border:1px solid #ffffff42;border-radius:50%;background:#14161ec2;box-shadow:0 2px 9px #0003;width:var(--circle);height:var(--circle);position:relative;transition:background-color .08s,color .08s,transform .1s ease-out;will-change:transform}
 footer .rail button[aria-pressed=true] span{background:#fb7299;color:white}
 footer .rail>*:hover span{background:#5b3544;color:#ffb5cc;transform:scale(1.05)}
 footer .rail.left>*:hover span{transform:scale(1.06)}
@@ -104,10 +115,10 @@ footer .rail button[aria-busy=true] span::after{content:"";position:absolute;ins
 header button:active,#form button:active,#fold:active{filter:brightness(1.4);transition:none}
 footer .rail svg{display:block;width:var(--glyph);height:var(--glyph)}
 .quiet footer .rail>*{pointer-events:none}
-@media(max-width:720px){footer .rail:is(.left,.right){--circle:41px}.rail.right{gap:11px}}
+@media(max-width:720px){footer .rail:is(.left,.right){--circle:45px}.rail.right{gap:11px}}
 @media(width < 600px){footer .rail{--edge:4px}}
 @media(max-width:540px){.rail.left{gap:13px}}
-@media(max-height:560px){footer .rail:is(.left,.right){--circle:38px;gap:3px}}
+@media(max-height:560px){footer .rail:is(.left,.right){--circle:42px;gap:3px}}
 @media(max-width:810px){.with-comments footer .rail>*{pointer-events:none}}
 </style>
 <button id="launch" title="打开B站抖音版">${icon('wave')}刷视频</button>
@@ -129,11 +140,12 @@ const $=id=>ui.getElementById(id), dlg=ui.querySelector('dialog'),stage=ui.query
 const list=[];
 let idx=-1,current,loading,busy=false,session=0,fade,paused=[],auto=false,lastWheel=-Infinity,delta=0,locked=false;
 const panel=ui.querySelector('aside'),body=$('body'),form=$('form'),notice=$('notice');
-let outside=false,toastTimer,revision=0,lastMouse=0;
+let outside=false,toastTimer,revision=0,lastMouse=0,leaveTimer=0;
 function sleep(){
   if(outside||panel.hidden&&!current?.frame.contentDocument?.activeElement?.closest?.('.bpx-player-sending-area'))syncRest(true)
 }
 function enter(e){
+  clearTimeout(leaveTimer);leaveTimer=0;
   if(e?.type==='pointermove'&&!outside&&performance.now()-lastMouse<70)return;
   lastMouse=performance.now();outside=false;wake()
 }
@@ -178,6 +190,8 @@ async function api(path,params,post=false,signed=false){
 function mark(id,value){$(id).setAttribute('aria-pressed',String(!!value))}
 // Each slide keeps its own caption and avatar, including while sliding out.
 function setAvatar(img,src){
+  if(img.dataset.source===src)return;
+  img.dataset.source=src;delete img.dataset.loaded;
   // Request an appropriately sized Bilibili thumbnail. Fall back to the source on failure.
   if(/^https:\/\/i[0-9]+\.hdslb\.com\/bfs\/face\/[^@?]+\.(?:png|jpe?g|webp)$/i.test(src)){
     img.onerror=()=>{img.onerror=null;img.src=src};
@@ -190,8 +204,8 @@ function slideCaption(box,i){
   const meta=el('div','',box);meta.className='meta';
   const owner=el('a','',meta);owner.className='owner';
   owner.target='_blank';owner.rel='noopener';
-  const avatar=new Image();avatar.decoding='async';avatar.alt='';avatar.hidden=true;
-  avatar.onload=()=>avatar.hidden=false;
+  const avatar=new Image();avatar.decoding='async';avatar.alt='';
+  avatar.onload=()=>{avatar.dataset.loaded=''};
   const src=String(i.owner?.face||i.owner?.avatar||'').replace(/^http:/,'https:');
   if(/^https:\/\/([\w-]+\.)*hdslb\.com\//.test(src))setAvatar(avatar,src);
   owner.append(avatar);el('span',i.owner?.name?'@'+i.owner.name:'',owner);
@@ -206,8 +220,29 @@ function setBusy(s,id,busy){
   if(current?.item===item)$(id).setAttribute('aria-busy',String(busy))
 }
 // A response may arrive after sliding away and back. Never update a different video.
+function relationCache(item){
+  const account=cookie('DedeUserID')||'';
+  if(item.reaction?.account!==account)item.reaction={account,values:{},changes:{},at:0,promise:null};
+  return item.reaction
+}
+function requestRelation(item){
+  if(!cookie('bili_jct'))return Promise.resolve();
+  const cache=relationCache(item);
+  if(cache.promise)return cache.promise;
+  if(cache.at&&performance.now()-cache.at<30000)return Promise.resolve(cache.values);
+  const changes={...cache.changes};
+  cache.promise=api('web-interface/archive/relation',{bvid:item.bvid}).then(r=>{
+    if(item.reaction!==cache)return;
+    const values={like:!!r.like,coin:Number(r.coin)||0,fav:!!r.favorite};
+    for(const [id,value] of Object.entries(values))if(cache.changes[id]===changes[id])cache.values[id]=value;
+    cache.at=performance.now();
+    return cache.values
+  }).catch(()=>undefined).finally(()=>cache.promise=null);
+  return cache.promise
+}
 function setReaction(s,id,value,edited=false){
-  if(edited)s.edited.add(id);
+  if(s.account!==(cookie('DedeUserID')||''))return;
+  if(edited){s.edited.add(id);const cache=relationCache(s.item);cache.changes[id]=(cache.changes[id]||0)+1;cache.values[id]=value}
   s[id]=value;
   if(current?.item!==s.item)return;
   if(edited)current.edited.add(id);
@@ -216,18 +251,20 @@ function setReaction(s,id,value,edited=false){
 }
 function initActions(s){
   const i=s.item;
-  s.aid=Number(i.aid||i.id);s.edited=new Set();
+  const cache=relationCache(i);
+  s.aid=Number(i.aid||i.id);s.edited=new Set();s.account=cache.account;
   for(const id of ['like','dislike','coin','fav','comments']){
     $(id).setAttribute('aria-busy',String(!!i.pending?.has(id)));
-    mark(id,id==='dislike'&&i.dismissed)
+    if(id in cache.values)s[id]=cache.values[id];
+    mark(id,id==='dislike'?i.dismissed:!!s[id])
   }
   if(!cookie('bili_jct'))return;
-  s.relation=api('web-interface/archive/relation',{bvid:s.id}).then(r=>{
-    if(current===s)for(const [id,value] of [['like',!!r.like],['coin',Number(r.coin)||0],['fav',!!r.favorite]]){
-      if(!s.edited.has(id))setReaction(s,id,value)
+  s.relation=requestRelation(i).then(r=>{
+    if(r&&current===s)for(const id of ['like','coin','fav']){
+      if(!s.edited.has(id)&&id in r)setReaction(s,id,r[id])
     }
     return r
-  }).catch(()=>{})
+  })
 }
 async function toggleLike(s){
   setBusy(s,'like',true);
@@ -238,7 +275,7 @@ async function toggleLike(s){
       // Keep an early click tied to the original video even if the user scrolls on.
       const relation=await s.relation;
       if(token!==session||cookie('DedeUserID')!==account)return;
-      if(relation)s.like=!!relation.like;
+      if(relation&&'like' in relation)s.like=!!relation.like;
       else{
         const result=await api('web-interface/archive/has/like',{bvid:s.id});
         if(token!==session||cookie('DedeUserID')!==account)return;
@@ -387,17 +424,124 @@ function trimPool(center){
     if(entry.n<center-1||entry.n>end||document.hidden)release(entry)
   }
 }
+function playerOf(d,v){
+  return v?.closest('#bilibili-player')||v?.closest('.bpx-player-container')||d?.querySelector('#bilibili-player,.bpx-player-container')
+}
+function cacheComments(d){
+  const node=d.querySelector('#commentapp, #comment, bili-comments');
+  if(!node)return null;
+  if(!node.hasAttribute('data-sp-comment-cache')){
+    for(let p=node.parentElement;p;p=p.parentElement)p.dataset.spPath='';
+    node.dataset.spCommentCache='';node.inert=true;node.setAttribute('aria-hidden','true');
+  }
+  return node
+}
+function preparePlayer(d,player,warm=false){
+  if(!d?.head||!player)return false;
+  const style=d.querySelector('style[data-sp-layout]')||d.createElement('style');
+  if(!style.isConnected){style.dataset.spLayout='';
+  style.textContent=`html,body{overflow:hidden!important;background:black!important}
+html:root,html:root body{scrollbar-width:none!important;scrollbar-gutter:auto!important}
+html:root::-webkit-scrollbar,html:root body::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+[data-sp-root]{--sp-panel:${panelWidth};--brand_blue:#fb7299;--brand_blue_hover:#ff93b1;--bpx-primary-color:#fb7299}
+[data-sp-root] :is(.bpx-player-progress-schedule-current,.bpx-player-progress-current,.bpx-player-progress-schedule-current-wrap .bpx-player-progress-schedule-current){background-color:#fb7299!important}
+[data-sp-root] .bpx-player-sending-bar::before,[data-sp-root] .bpx-player-dm-root::before,[data-sp-root] .bpx-player-sending-area::before{border:0!important}
+body *:not([data-sp-path]):not([data-sp-root]):not([data-sp-root] *):not([data-sp-comment-cache]):not([data-sp-comment-cache] *):not(.pswp,.pswp *){visibility:hidden!important;pointer-events:none!important}
+body .pswp{display:none!important}
+body:has([data-sp-discuss]) .pswp.pswp--open{display:block!important;position:fixed!important;inset:0!important;visibility:visible!important;pointer-events:auto!important;z-index:2147483647!important}
+[data-sp-path]{transform:none!important;filter:none!important;contain:none!important;overflow:visible!important;clip-path:none!important;opacity:1!important;isolation:auto!important}
+[data-sp-root]{visibility:visible!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;z-index:2147483646!important;background:black!important;transition:none!important}
+[data-sp-root] :is(.bpx-player-container,.bpx-player-primary-area,.bpx-player-video-area){height:100%!important;width:100%!important;max-height:none!important}
+[data-sp-root] .bpx-player-container{position:relative!important;inset:0!important;margin:0!important;max-width:none!important}
+[data-sp-root] :is(.bpx-player-video-info,.bpx-player-video-info-online){display:none!important}
+/* Size the native player once. Only the picture moves between the two contain rectangles. */
+@media(min-width:811px){
+  [data-sp-root][data-sp-comment-open]{width:calc(100vw - var(--sp-panel))!important}
+}
+@media(min-width:811px) and (prefers-reduced-motion:no-preference){
+  [data-sp-comment-open] .bpx-player-video-area{animation:spUnclip .2s ease-out}
+  [data-sp-comment-open] video{animation:spPicture .2s ease-out}
+  [data-sp-comment-open] .bpx-player-control-bottom-right{animation:spButtons .2s ease-out}
+}
+@keyframes spUnclip{from,to{overflow:visible}}
+@keyframes spPicture{from{translate:calc(var(--sp-panel) / 2) 0;scale:var(--sp-zoom,1)}to{translate:0 0;scale:1}}
+@keyframes spButtons{from{translate:var(--sp-panel) 0}to{translate:0 0}}
+/* Only the native draggable timeline is visible. */
+[data-sp-root] .bpx-player-shadow-progress-area{display:none!important}
+[data-sp-root] .bpx-player-control-wrap{bottom:0!important;height:72px!important;overflow:visible!important}
+[data-sp-root] .bpx-player-control-entity{position:absolute!important;inset:auto 0 0!important;height:72px!important;width:100%!important}
+/* Anchor the row to the same baseline as the centered 24px danmaku setting.
+   Never use a transient hover/resize rectangle to reposition the entire row. */
+[data-sp-root] .bpx-player-control-bottom{position:absolute!important;inset:auto 0 16px!important;height:35px!important;width:100%!important;margin:0!important}
+[data-sp-root] :is(.bpx-player-control-bottom-left,.bpx-player-control-bottom-right){display:flex!important;box-sizing:border-box!important;align-items:flex-end!important;height:35px!important;padding-bottom:5.5px!important;transform:none!important;transition:none!important}
+[data-sp-root] .bpx-player-control-bottom .bpx-player-ctrl-btn{align-self:flex-end!important;margin-block:0!important}
+[data-sp-root] .bpx-player-dm-root .bpx-player-dm-setting{height:24px!important;align-self:center!important;margin-block:0!important}
+[data-sp-root] .bpx-player-control-top{position:absolute!important;inset:auto 0 58px!important;width:100%!important;height:14px!important;z-index:5!important}
+[data-sp-root] .bpx-player-progress-area{position:absolute!important;inset:0 12px!important;height:14px!important;width:auto!important;margin:0!important;padding:0!important;box-sizing:border-box!important;touch-action:none!important;cursor:pointer}
+[data-sp-root] .bpx-player-progress-wrap{width:100%!important;height:14px!important;pointer-events:auto!important}
+[data-sp-root] .bpx-player-pbp{bottom:62px!important;transform:none!important}
+[data-sp-root]:has(.bpx-player-progress-area:hover) .bpx-player-pbp{bottom:63px!important}
+[data-sp-root] .bpx-player-progress-area[data-drag]::after{content:"";position:absolute;top:50%;left:var(--elapsed);transform:translate(-50%,-50%);height:12px;width:12px;background:#fb7299;border-radius:50%;border:1px solid white;z-index:10;pointer-events:none}
+[data-sp-root] .sp-clock{position:absolute;z-index:2147483645;pointer-events:none;bottom:81px;left:clamp(75px,var(--elapsed),calc(100% - 75px));transform:translateX(-50%);background:#15151cef;border-radius:8px;color:white;font:600 14px/32px system-ui;padding:0 12px;white-space:nowrap;display:none}
+[data-sp-root] .sp-clock[data-drag]{display:block}
+
+[data-sp-root] .bpx-player-sending-area{display:block!important;position:absolute!important;left:var(--sp-left,160px)!important;width:var(--sp-width,35%)!important;bottom:16px!important;height:35px!important;padding:0!important;z-index:32!important;background:none!important;border:0!important;box-shadow:none!important}
+[data-sp-root] .bpx-player-sending-bar,[data-sp-root] .bpx-player-dm-root{margin:0!important;padding:0!important;width:100%!important;min-width:0!important;height:35px!important;display:flex!important;align-items:center!important;justify-content:center!important;color:white!important;background:none!important;border:none!important}
+[data-sp-root] .bpx-player-video-inputbar{min-width:0!important;max-width:450px!important;border-radius:16px!important;overflow:visible!important;background:#24252bcf!important;color:white!important}
+[data-sp-root] .bpx-player-dm-root :is(.bpx-player-dm-switch,.bpx-player-dm-setting){filter:brightness(1.45);flex:none!important}
+/* Keep contrast behind the buttons without shading the picture above the seek bar. */
+[data-sp-root] .bpx-player-control-mask{top:auto!important;bottom:0!important;height:58px!important;background:linear-gradient(transparent,#000c)!important;box-shadow:none!important;filter:none!important;overflow:hidden!important;pointer-events:none!important}
+[data-sp-root][data-narrow] .bpx-player-video-inputbar{display:none!important}
+[data-sp-root][data-tight] .bpx-player-sending-area{left:12px!important;bottom:72px!important;width:80px!important}
+[data-sp-comment-cache]{scrollbar-width:auto!important;display:block!important;visibility:visible!important;position:fixed!important;inset:0 0 0 auto!important;width:min(100vw,${panelWidth})!important;height:100vh!important;box-shadow:-8px 0 25px #0004;margin:0!important;overflow:auto!important;overscroll-behavior:contain!important;padding:68px 16px 32px!important;overflow-x:hidden!important;background:var(--bg1,#fff)!important;box-sizing:border-box!important;z-index:2147483645!important;opacity:0!important;pointer-events:none!important}
+[data-sp-comment-cache][data-sp-discuss]{opacity:1!important;pointer-events:auto!important;z-index:2147483647!important;animation:spSlide .2s ease-out both}
+@keyframes spSlide{from{transform:translateX(100%)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){[data-sp-comment-cache][data-sp-discuss]{animation:none!important}}
+[data-sp-root] :is(.bpx-player-top-issue,.bpx-player-top-follow,.bpx-player-top-left-follow,.bpx-player-top-left-music,.bpx-player-top-music,.bpx-player-music-wrap,.bpx-player-top-left .bpx-player-follow){display:none!important;pointer-events:none!important}
+[data-sp-root] .bpx-player-sending-area::before{content:none!important;display:none!important;background:transparent!important}
+[data-sp-comment-cache] bili-comments{min-width:0!important;width:100%!important;visibility:visible!important;display:block!important}
+[data-sp-root] .bpx-player-sending-area{z-index:2147483646!important;pointer-events:auto!important}
+[data-sp-root] .bpx-player-toast-item{translate:0 -88px!important}
+[data-sp-root] .bpx-player-control-bottom-center{pointer-events:none!important}
+/* Fade outer layers once; nested transitions otherwise multiply and finish early. */
+[data-sp-root] :is(.bpx-player-control-wrap,.bpx-player-control-entity,.bpx-player-control-top,.bpx-player-control-bottom,.bpx-player-control-mask,.bpx-player-sending-area,.bpx-player-progress-area,.bpx-player-progress-wrap){opacity:1;visibility:visible!important;transform:none!important;transition:none!important;animation:none!important}
+[data-sp-root] .bpx-player-control-wrap .bpx-player-pbp{visibility:visible!important;opacity:1!important;transition:none!important;animation:none!important}
+.sp-rest [data-sp-root] :is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+.sp-rest [data-sp-root] :is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-top-wrap) *{pointer-events:none!important}
+/* Force native layers visible outside the fade. During the fade opacity
+   belongs to the animation, so the browser can composite it directly. */
+html:not(.sp-fade-in,.sp-fade-out,.sp-rest) [data-sp-root] :is(.bpx-player-control-wrap,.bpx-player-control-entity,.bpx-player-control-top,.bpx-player-control-bottom,.bpx-player-control-mask,.bpx-player-sending-area,.bpx-player-progress-area,.bpx-player-progress-wrap){opacity:1!important}
+:is(.sp-fade-in,.sp-fade-out) [data-sp-root] :is(.bpx-player-control-entity,.bpx-player-control-top,.bpx-player-control-bottom,.bpx-player-control-mask,.bpx-player-progress-area,.bpx-player-progress-wrap){opacity:1!important}
+/* Only outermost fading layers animate; don't multiply nested opacity. */
+:is(.sp-fade-in,.sp-fade-out) [data-sp-root] :is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap) :is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap){opacity:1!important}
+.sp-fade-in [data-sp-root] :is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap):not(:is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap) :is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap)){animation:spFadeIn .2s ease-in-out both!important}
+.sp-fade-out [data-sp-root] :is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap):not(:is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap) :is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap)){animation:spFadeOut .2s ease-in-out both!important}
+@keyframes spFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes spFadeOut{from{opacity:1}to{opacity:0}}
+`;
+  d.head.append(style)}
+
+  if(!player.hasAttribute('data-sp-root')){
+    player.dataset.spRoot='';
+    for(let p=player.parentElement;p;p=p.parentElement)p.dataset.spPath='';
+  }
+  const mid=player.querySelector('.bpx-player-control-bottom-center');
+  // Warm frames have no observer. Active ones get their first measurement before paint.
+  if(warm&&mid)layoutControls({root:player,mid,layout:player.dataset.spLayoutKey});
+  if(warm)cacheComments(d);
+  return !!(mid&&player.querySelector('.bpx-player-progress-area')&&player.querySelector('.bpx-player-control-bottom'))
+}
 function park(n,box,f,revisit,slide=0){
   const events=new AbortController(),{signal}=events;
-  const entry={n,box,f,revisit,events,created:performance.now(),ready:false};
+  const entry={n,box,f,revisit,events,created:performance.now(),ready:false,avatar:slideCaption(box,list[n])};
   pool.set(n,entry);
   box.inert=true;box.style.pointerEvents='none';
   const hide=()=>{
     box.style.opacity='0';box.style.zIndex='-1';box.style.visibility='hidden';
-    for(const a of box.getAnimations())a.cancel()
+    entry.motion?.cancel();entry.motion=null
   };
   if(slide){
-    box.animate([{transform:'translateY(0)'},{transform:'translateY('+(-100*slide)+'%)'}],{duration:230,easing:'cubic-bezier(.22,.75,.25,1)',fill:'forwards'});
+    entry.motion=box.animate([{transform:'translateY(0)'},{transform:'translateY('+(-100*slide)+'%)'}],{duration:230,easing:'cubic-bezier(.22,.75,.25,1)',fill:'forwards'});
     entry.hide=setTimeout(hide,235)
   }else hide();
   if(revisit)entry.expiry=setTimeout(()=>{
@@ -417,6 +561,15 @@ function park(n,box,f,revisit,slide=0){
     }
     const v=entry.video?.isConnected&&entry.video.ownerDocument===d?entry.video:d?.querySelector(mediaSelector);
     const age=performance.now()-entry.created;
+    const player=playerOf(d,v);
+    if(player!==entry.root||!entry.uiReady){
+      entry.root=player;
+      entry.uiReady=!!(player&&preparePlayer(d,player,!revisit))
+    }
+    if(!entry.avatar?.dataset.source&&d?.body){
+      const src=d.querySelector('.up-avatar img,.up-info-container img,.up-info img')?.src;
+      if(src?.startsWith('https://'))setAvatar(entry.avatar,src)
+    }
     if(!v){
       if(age<10000)entry.probe=setTimeout(check,age<1500?140:600);
       return
@@ -424,15 +577,19 @@ function park(n,box,f,revisit,slide=0){
     entry.video=v;
     if(!v.paused)v.pause();
     if(v.autoplay)v.autoplay=false;
-    if(revisit){entry.ready=v.readyState>=2;return}
+    if(revisit){entry.ready=v.readyState>=2&&entry.uiReady;return}
     if(v.error){entry.failed=true;prepareNext(current);return}
     if(v.readyState>=1&&v.currentTime>.25&&!entry.rewound){
       entry.rewound=true;v.currentTime=0
     }
     const target=Math.min(START_SECONDS,v.duration||START_SECONDS);
-    entry.ready=v.readyState>=2&&ahead(v,0)>=target-.15;
-    const hint=entry.ready?'metadata':'auto';
-    if(v.preload!==hint)v.preload=hint;
+    const buffered=v.readyState>=2&&ahead(v,0)>=target-.15;
+    entry.ready=buffered&&entry.uiReady;
+    // Bilibili supplies its own MediaSource segments. Only hint ordinary file loads.
+    if(!v.currentSrc.startsWith('blob:')){
+      const hint=buffered?'metadata':'auto';
+      if(v.preload!==hint)v.preload=hint
+    }
     if(!entry.ready&&age<10000)entry.probe=setTimeout(check,age<2000?250:800);
     if(entry.ready&&entry.n===idx+1)prepareNext(current)
   }
@@ -450,7 +607,7 @@ function prime(n){
   const box=document.createElement('section'),f=document.createElement('iframe');
   f.name='shipin-next';f.dataset.preparing='1';f.tabIndex=-1;f.allow="autoplay 'none'";
   f.src='https://www.bilibili.com/video/'+item.bvid+'/?autoplay=0&t=0#shipin-warm';
-  box.append(f);park(n,box,f,false);stage.append(box)
+  box.append(f);park(n,box,f,false);stage.append(box);requestRelation(item)
 }
 function prepareNext(s){
   if(!s||s!==current||s.controller.signal.aborted||!dlg.open)return;
@@ -458,7 +615,7 @@ function prepareNext(s){
   if(!limit||!v||v.readyState<2||v.seeking||v.paused||s.scrubbing)return;
   prime(idx+1);
   const first=pool.get(idx+1);
-  if(limit>1&&first&&!pool.has(idx+2)&&v.readyState>=3&&
+  if(!s.sliding&&limit>1&&first&&!pool.has(idx+2)&&v.readyState>=3&&
       (first.ready||first.failed||performance.now()-first.created>1800&&ahead(v,v.currentTime)>=2)){
     prime(idx+2)
   }
@@ -468,62 +625,61 @@ function takeWarm(n){
   const w=pool.get(n);if(!w)return null;
   const v=w.video?.isConnected&&w.video.ownerDocument===w.f.contentDocument?w.video:w.f.contentDocument?.querySelector(mediaSelector);
   if(w.failed||v?.error||!w.f.isConnected){release(w);return null}
+  // Display the first decoded frame even if the four-second buffer is still filling.
+  const instant=!!(v&&v.readyState>=2&&!v.seeking&&w.uiReady&&w.root?.isConnected);
   release(w,false);
-  for(const a of w.box.getAnimations())a.cancel();
+  w.motion?.cancel();
   w.box.inert=false;w.box.style.cssText='';
   w.f.name='shipin-active';delete w.f.dataset.preparing;
-  w.f.allow='autoplay; fullscreen; picture-in-picture';
-  if(v)v.preload='auto';
-  if(!w.revisit)w.f.contentDocument?.dispatchEvent(new Event('shipin:activate'));
-  return w
+  if(v&&!v.currentSrc.startsWith('blob:')&&v.preload!=='auto')v.preload='auto';
+  return {box:w.box,f:w.f,instant,revisit:w.revisit}
 }
 
-let restFrame=0,restRoot=null,fadeLayers=[],fadeTarget=1,fadeProgress=1;
+// Opposite-direction requests always restart the fixed 0→1 or 1→0 animation.
+// The two documents receive compositor-friendly CSS animations in the same task.
+let restTimer=0,restRoot=null,restHidden=false;
+function clearRestAnimation(){
+  clearTimeout(restTimer);restTimer=0;
+  for(const el of [dlg,restRoot])el?.classList.remove('sp-fade-in','sp-fade-out');
+}
 function syncRest(hidden){
   const root=current?.frame.contentDocument?.documentElement;
-  const target=hidden?0:1;
-  if(restFrame&&restRoot===root&&fadeTarget===target&&!document.hidden&&current)return;
-  const from=restFrame&&restRoot===root?fadeProgress:(dlg.classList.contains('quiet')?0:1);
-  function reset(){
-    if(!restFrame)return;
-    cancelAnimationFrame(restFrame);restFrame=0;
-    for(const el of [dlg,restRoot])if(el){
-      el.classList.remove('sp-fading')
-    }
-    for(const layer of fadeLayers)layer.style.removeProperty('--sp-alpha');
-    fadeLayers=[];restRoot=null
+  const changedRoot=restRoot!==root;
+  if(changedRoot){
+    clearRestAnimation();restRoot?.classList.remove('sp-rest');restRoot=root;
+    // A newly mounted/warmed player inherits the current intended visibility.
+    root?.classList.toggle('sp-rest',restHidden)
   }
-  reset();
-  function finish(){
-    reset();dlg.classList.toggle('quiet',hidden);
+  if(hidden===restHidden&&!changedRoot)return;
+  const sameTarget=hidden===restHidden;
+  clearRestAnimation();restHidden=hidden;
+  const finish=()=>{
+    clearRestAnimation();
+    dlg.classList.toggle('quiet',hidden);
     root?.classList.toggle('sp-rest',hidden)
-  }
-  if(!current||document.hidden||from===target)return finish();
-  // Drive both documents from one clock, reversing at the last displayed frame.
-  const start=performance.now();
-  fadeTarget=target;
-  restRoot=root;
-  fadeLayers=[ui.querySelector('header'),ui.querySelector('footer'),current?.frame.parentElement?.querySelector('.meta'),
-    ...(current?.root?.querySelectorAll('.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap')||[])].filter(Boolean);
-  dlg.classList.remove('quiet');root?.classList.remove('sp-rest');
-  dlg.classList.add('sp-fading');root?.classList.add('sp-fading');
-  const render=now=>{
-    const delta=Math.max(0,now-start)/200;
-    if(delta>=Math.abs(target-from))return finish();
-    const t=fadeProgress=from+(hidden?-delta:delta);
-    const alpha=String(t*t*(3-2*t));
-    for(const layer of fadeLayers)layer.style.setProperty('--sp-alpha',alpha);
-    restFrame=requestAnimationFrame(render)
   };
-  render(start)
+  if(sameTarget||!current||document.hidden||matchMedia('(prefers-reduced-motion:reduce)').matches){finish();return}
+  dlg.classList.remove('quiet');root?.classList.remove('sp-rest');
+  const cls=hidden?'sp-fade-out':'sp-fade-in';
+  dlg.classList.add(cls);root?.classList.add(cls);
+  restTimer=setTimeout(finish,210)
 }
 function onLeave(e){
   if(current?.scrubbing)return;
   if(e.relatedTarget)return;
   const w=e.view;
   if(w&&w!==window&&e.clientX>0&&e.clientY>0&&e.clientX<w.innerWidth-1&&e.clientY<w.innerHeight-1)return;
-  outside=true;clearTimeout(fade);syncRest(!discuss);
-  if(!panel.hidden)dismiss()
+  clearTimeout(leaveTimer);
+  const leave=()=>{
+    leaveTimer=0;
+    if(!dlg.open||current?.scrubbing)return;
+    outside=true;clearTimeout(fade);syncRest(!discuss);
+    if(!panel.hidden)dismiss()
+  };
+  // Moving between the host and its iframe can also report a null relatedTarget.
+  // Let the receiving document cancel that false leave before starting a fade.
+  if(document.hidden)leave();else leaveTimer=setTimeout(leave,45)
+
 }
 function nativeArea(e){
   return e.composedPath().some(n=>n?.matches?.('[data-sp-discuss],bili-comments,.bpx-player-sending-area,[contenteditable=true],textarea,input'))
@@ -628,7 +784,7 @@ function layoutControls(s){
   if(!mid)return;
   const rect=mid.getBoundingClientRect(),left=rect.left+8,width=Math.max(0,rect.width-16);
   if(s.layout===left+':'+width)return;
-  s.layout=left+':'+width;
+  s.layout=left+':'+width;r.dataset.spLayoutKey=s.layout;
   r.style.setProperty('--sp-left',left+'px');r.style.setProperty('--sp-width',width+'px');
   r.toggleAttribute('data-narrow',width<282);r.toggleAttribute('data-tight',width<86)
 }
@@ -641,26 +797,35 @@ function updatePhoto(){
 }
 function comments(on){
   const d=current?.frame.contentDocument;
-  const node=d?.querySelector('#commentapp, #comment, bili-comments');
+  const cached=current?.comment;
+  const node=cached?.isConnected&&cached.ownerDocument===d?cached:d&&cacheComments(d);
   if(on&&!node){toast('评论组件尚未加载，请稍后再试');return}
   current?.photoObserver?.disconnect();
   if(!on&&discuss)openPhoto()?.querySelector('.pswp__button--close')?.click();
   discuss=on;mark('comments',on);
   updatePhoto();
-  const width='clamp(390px,34vw,550px)';
+  const v=current?.video;
+  if(on&&v?.videoHeight&&innerWidth>810&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+    // Horizontal video can shrink; portrait video often only needs re-centering.
+    const rail=Math.min(PANEL_MAX,Math.max(PANEL_MIN,innerWidth*PANEL_VW/100));
+    const picture=innerHeight*v.videoWidth/v.videoHeight;
+    v.style.setProperty('--sp-zoom',Math.min(innerWidth,picture)/Math.min(innerWidth-rail,picture))
+  }
   dlg.classList.toggle('with-comments',on);
-  dlg.style.setProperty('--rail',on?width:'0px');
   $('fold').hidden=!on;
   if(!d)return;
-  d.documentElement.style.setProperty('--rail',on?width:'0px');
+  current?.root?.toggleAttribute('data-sp-comment-open',on);
   if(on){
-    for(let p=node.parentElement;p;p=p.parentElement)p.dataset.spPath='';
-    node.dataset.spDiscuss='';
+    node.dataset.spDiscuss='';node.inert=false;node.removeAttribute('aria-hidden');
     // Bilibili mounts its native PhotoSwipe viewer beside the page, outside comments.
     current.photoObserver=new MutationObserver(updatePhoto);
     current.photoObserver.observe(d.body,{childList:true});
-  }else d.querySelector('[data-sp-discuss]')?.removeAttribute('data-sp-discuss');
-  d.defaultView.dispatchEvent(new Event('resize'));wake()
+  }else{
+    const active=node?.hasAttribute('data-sp-discuss')?node:d.querySelector('[data-sp-discuss]');
+    if(active){active.removeAttribute('data-sp-discuss');active.inert=true;active.setAttribute('aria-hidden','true')}
+  }
+  // The existing ResizeObserver updates the controls after the single width change.
+  wake()
 }
 
 
@@ -758,7 +923,9 @@ function stop(slide=0,retain=false){
   if(discuss)comments(false);
   dismiss();clearTimeout(toastTimer);notice.hidden=true;
   if(!current)return;
-  const {video,controller,frame,item}=current;
+  const {video,controller,frame,item,motion}=current;
+  clearRestAnimation();restRoot?.classList.remove('sp-rest');restRoot=null;
+  restHidden=false;dlg.classList.remove('quiet');
   controller.abort();
   if(video){
     if(video.readyState>=1)item.position=video.currentTime;
@@ -768,18 +935,18 @@ function stop(slide=0,retain=false){
   current=null;
   if(!box)return;
   if(retain&&video&&video.readyState>=1&&!video.error&&!document.hidden){
-    for(const a of box.getAnimations())a.cancel();
+    motion?.cancel();
     if(frame===ui.activeElement)dlg.focus();
     park(idx,box,frame,true,slide)
   }else disposeFrame(frame,box)
 }
 function show(n){
   const dir=n<idx?-1:1;
-  const fast=!!current&&dir>0&&performance.now()-current.entered<BURST_MS;
   const slide=current&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
   // Never reparent an iframe: DOM moves reload its document and discard buffers.
-  trimPool(n);
   const ready=takeWarm(n);
+  // Going back and forth should not start a second speculative load each time.
+  const fast=!!current&&dir>0&&!ready?.revisit&&performance.now()-current.entered<BURST_MS;
   stop(slide?dir:0,true);idx=n;wake();
   const item=list[n],id=item.bvid,url='https://www.bilibili.com/video/'+id+'/';
   $('link').href=url;
@@ -790,96 +957,45 @@ function show(n){
   trimPool(idx);initActions(state);
   let burstTimer,pauseTimer,probe;
   if(fast)burstTimer=setTimeout(()=>{state.fast=false;trimPool(idx)},RETAIN_MS);
-  if(!ready?.ready&&!ready?.revisit&&/^https:\/\/([\w-]+\.)*hdslb\.com\//.test(String(item.pic).replace(/^http:/,"https:"))){
+  if(!ready?.instant&&!ready?.revisit&&/^https:\/\/([\w-]+\.)*hdslb\.com\//.test(String(item.pic).replace(/^http:/,"https:"))){
     const img=new Image();img.decoding='async';img.src=item.pic.replace(/^http:/,"https:");box.append(img);
   }
-  msg.textContent='正在加载视频…';box.append(msg);
+  if(!ready?.instant){msg.textContent='正在加载视频…';box.append(msg)}
   if(!ready)stage.append(box);
-  if(slide)box.animate([{transform:'translateY('+dir*100+'%)'},{transform:'translateY(0)'}],{duration:230,easing:'cubic-bezier(.22,.75,.25,1)'});
-  f.allow='autoplay; fullscreen; picture-in-picture';f.title=item.title;f.style.opacity='0';f.style.pointerEvents='none';f.style.transition='opacity .15s';
+  if(slide){
+    // Start just the next page on 'playing', or immediately for a resumed video.
+    state.sliding=true;
+    state.motion=box.animate([{transform:'translateY('+dir*100+'%)'},{transform:'translateY(0)'}],{duration:230,easing:'cubic-bezier(.22,.75,.25,1)'});
+    state.motion.onfinish=state.motion.oncancel=()=>{
+      state.motion=null;state.sliding=false;
+      if(!signal.aborted)prepareNext(state)
+    }
+  }
+  f.allow='autoplay; fullscreen; picture-in-picture';f.title=item.title;
+  f.style.transition=ready?.instant||ready?.revisit?'none':'opacity .15s';
+  if(!ready?.instant){f.style.opacity='0';f.style.pointerEvents='none'}
   if(!ready){f.name='shipin-active';f.src=url+'?autoplay=1';box.prepend(f)}
-  else if(ready.ready||ready.revisit)f.style.transition='none';
   let doc,root,started=false;
   function inspect(){
     if(signal.aborted)return;
     const d=f.contentDocument;
     if(!d?.body||d.URL==='about:blank')return;
     if(d!==doc){
-      if(ready)d.dispatchEvent(new Event('shipin:activate'));
+      if(ready&&!ready.revisit)d.dispatchEvent(new Event('shipin:activate'));
       started=false;doc=d;bind(d.defaultView,signal);root=null;
       for(const type of ['loadedmetadata','canplay','emptied'])d.addEventListener(type,e=>{
         if(e.target.localName==='video')poll()
       },{capture:true,signal})
     }
     const v=state.video?.isConnected&&state.video.ownerDocument===d&&state.video.readyState?state.video:d.querySelector(mediaSelector);
-    const player=v?.closest('#bilibili-player')||v?.closest('.bpx-player-container');
+    const player=playerOf(d,v);
     if(!player)return;
     if(root!==player){
-      root=player;state.root=root;state.layout=null;
-      const style=d.querySelector('style[data-sp-layout]')||d.createElement('style');
-      if(!style.isConnected){style.dataset.spLayout='';
-      style.textContent=`html,body{overflow:hidden!important;background:black!important}
-html:root,html:root body{scrollbar-width:none!important;scrollbar-gutter:auto!important}
-html:root::-webkit-scrollbar,html:root body::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
-[data-sp-root]{--brand_blue:#fb7299;--brand_blue_hover:#ff93b1;--bpx-primary-color:#fb7299}
-[data-sp-root] :is(.bpx-player-progress-schedule-current,.bpx-player-progress-current,.bpx-player-progress-schedule-current-wrap .bpx-player-progress-schedule-current){background-color:#fb7299!important}
-[data-sp-root] .bpx-player-sending-bar::before,[data-sp-root] .bpx-player-dm-root::before,[data-sp-root] .bpx-player-sending-area::before{border:0!important}
-body *:not([data-sp-path]):not([data-sp-root]):not([data-sp-root] *):not([data-sp-discuss]):not([data-sp-discuss] *):not(.pswp,.pswp *){visibility:hidden!important;pointer-events:none!important}
-body .pswp{display:none!important}
-body:has([data-sp-discuss]) .pswp.pswp--open{display:block!important;position:fixed!important;inset:0!important;visibility:visible!important;pointer-events:auto!important;z-index:2147483647!important}
-[data-sp-path]{transform:none!important;filter:none!important;contain:none!important;overflow:visible!important;clip-path:none!important;opacity:1!important;isolation:auto!important}
-[data-sp-root]{visibility:visible!important;position:fixed!important;inset:0!important;width:calc(100vw - var(--rail,0px))!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;z-index:2147483646!important;background:black!important}
-[data-sp-root] :is(.bpx-player-container,.bpx-player-primary-area,.bpx-player-video-area){height:100%!important;width:100%!important;max-height:none!important}
-[data-sp-root] :is(.bpx-player-video-info,.bpx-player-video-info-online){display:none!important}
-/* Only the native draggable timeline is visible. */
-[data-sp-root] .bpx-player-shadow-progress-area{display:none!important}
-[data-sp-root] .bpx-player-control-wrap{bottom:0!important;height:72px!important;overflow:visible!important}
-[data-sp-root] .bpx-player-control-entity{position:absolute!important;inset:auto 0 0!important;height:72px!important;width:100%!important}
-/* Anchor the row to the same baseline as the centered 24px danmaku setting.
-   Never use a transient hover/resize rectangle to reposition the entire row. */
-[data-sp-root] .bpx-player-control-bottom{position:absolute!important;inset:auto 0 16px!important;height:35px!important;width:100%!important;margin:0!important}
-[data-sp-root] :is(.bpx-player-control-bottom-left,.bpx-player-control-bottom-right){display:flex!important;box-sizing:border-box!important;align-items:flex-end!important;height:35px!important;padding-bottom:5.5px!important;transform:none!important;transition:none!important}
-[data-sp-root] .bpx-player-control-bottom .bpx-player-ctrl-btn{align-self:flex-end!important;margin-block:0!important}
-[data-sp-root] .bpx-player-dm-root .bpx-player-dm-setting{height:24px!important;align-self:center!important;margin-block:0!important}
-[data-sp-root] .bpx-player-control-top{position:absolute!important;inset:auto 0 58px!important;width:100%!important;height:14px!important;z-index:5!important}
-[data-sp-root] .bpx-player-progress-area{position:absolute!important;inset:0 12px!important;height:14px!important;width:auto!important;margin:0!important;padding:0!important;box-sizing:border-box!important;touch-action:none!important;cursor:pointer}
-[data-sp-root] .bpx-player-progress-wrap{width:100%!important;height:14px!important;pointer-events:auto!important}
-[data-sp-root] .bpx-player-pbp{bottom:62px!important;transform:none!important}
-[data-sp-root]:has(.bpx-player-progress-area:hover) .bpx-player-pbp{bottom:63px!important}
-[data-sp-root] .bpx-player-progress-area[data-drag]::after{content:"";position:absolute;top:50%;left:var(--elapsed);transform:translate(-50%,-50%);height:12px;width:12px;background:#fb7299;border-radius:50%;border:1px solid white;z-index:10;pointer-events:none}
-[data-sp-root] .sp-clock{position:absolute;z-index:2147483645;pointer-events:none;bottom:81px;left:clamp(75px,var(--elapsed),calc(100% - 75px));transform:translateX(-50%);background:#15151cef;border-radius:8px;color:white;font:600 14px/32px system-ui;padding:0 12px;white-space:nowrap;display:none}
-[data-sp-root] .sp-clock[data-drag]{display:block}
-
-[data-sp-root] .bpx-player-sending-area{display:block!important;position:absolute!important;left:var(--sp-left,160px)!important;width:var(--sp-width,35%)!important;bottom:16px!important;height:35px!important;padding:0!important;z-index:32!important;background:none!important;border:0!important;box-shadow:none!important}
-[data-sp-root] .bpx-player-sending-bar,[data-sp-root] .bpx-player-dm-root{margin:0!important;padding:0!important;width:100%!important;min-width:0!important;height:35px!important;display:flex!important;align-items:center!important;justify-content:center!important;color:white!important;background:none!important;border:none!important}
-[data-sp-root] .bpx-player-video-inputbar{min-width:0!important;max-width:450px!important;border-radius:16px!important;overflow:visible!important;background:#24252bcf!important;color:white!important}
-[data-sp-root] .bpx-player-dm-root :is(.bpx-player-dm-switch,.bpx-player-dm-setting){filter:brightness(1.45);flex:none!important}
-/* Keep contrast behind the buttons without shading the picture above the seek bar. */
-[data-sp-root] .bpx-player-control-mask{top:auto!important;bottom:0!important;height:58px!important;background:linear-gradient(transparent,#000c)!important;box-shadow:none!important;filter:none!important;overflow:hidden!important;pointer-events:none!important}
-[data-sp-root][data-narrow] .bpx-player-video-inputbar{display:none!important}
-[data-sp-root][data-tight] .bpx-player-sending-area{left:12px!important;bottom:72px!important;width:80px!important}
-[data-sp-discuss]{scrollbar-width:auto!important;display:block!important;visibility:visible!important;pointer-events:auto!important;position:fixed!important;inset:0 0 0 auto!important;width:min(100vw,var(--rail))!important;height:100vh!important;animation:spSlide .2s ease-out;box-shadow:-8px 0 25px #0004;margin:0!important;overflow:auto!important;overscroll-behavior:contain!important;padding:68px 16px 32px!important;overflow-x:hidden!important;background:var(--bg1,#fff)!important;box-sizing:border-box!important;z-index:2147483647!important}
-@keyframes spSlide{from{transform:translateX(100%)}to{transform:none}}
-@media(prefers-reduced-motion:reduce){[data-sp-discuss]{animation:none!important}}
-@media(max-width:810px){[data-sp-root]{width:100vw!important}}
-[data-sp-root] :is(.bpx-player-top-issue,.bpx-player-top-follow,.bpx-player-top-left-follow,.bpx-player-top-left-music,.bpx-player-top-music,.bpx-player-music-wrap,.bpx-player-top-left .bpx-player-follow){display:none!important;pointer-events:none!important}
-[data-sp-root] .bpx-player-sending-area::before{content:none!important;display:none!important;background:transparent!important}
-[data-sp-discuss] bili-comments{min-width:0!important;width:100%!important;visibility:visible!important;pointer-events:auto!important;display:block!important}
-[data-sp-root] .bpx-player-sending-area{z-index:2147483646!important;pointer-events:auto!important}
-[data-sp-root] .bpx-player-toast-item{translate:0 -88px!important}
-[data-sp-root] .bpx-player-control-bottom-center{pointer-events:none!important}
-/* Fade outer layers once; nested transitions otherwise multiply and finish early. */
-[data-sp-root] :is(.bpx-player-control-wrap,.bpx-player-control-entity,.bpx-player-control-top,.bpx-player-control-bottom,.bpx-player-control-mask,.bpx-player-sending-area,.bpx-player-progress-area,.bpx-player-progress-wrap){opacity:1!important;visibility:visible!important;transform:none!important;transition:none!important;animation:none!important}
-[data-sp-root] .bpx-player-control-wrap .bpx-player-pbp{visibility:visible!important;opacity:1!important;transition:none!important;animation:none!important}
-.sp-rest [data-sp-root] :is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
-.sp-rest [data-sp-root] :is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-top-wrap) *{pointer-events:none!important}
-.sp-fading [data-sp-root] :is(.bpx-player-control-wrap,.bpx-player-sending-area,.bpx-player-toast-item,.bpx-player-top-wrap){opacity:var(--sp-alpha,1)!important;transition:none!important}
-`;
-      d.head.append(style)}
-      player.dataset.spRoot='';installSeek(state,player,signal);
-      for(let p=player.parentElement;p;p=p.parentElement)p.dataset.spPath='';
+      root?.removeAttribute('data-sp-root');root=player;state.root=root;state.layout=player.dataset.spLayoutKey;
+      state.uiReady=false;
+      installSeek(state,player,signal);syncRest(restHidden);
     }
-    if(!state.avatar.src){
+    if(!state.avatar.dataset.source){
       const src=d.querySelector('.up-avatar img,.up-info-container img,.up-info img')?.src;
       if(src?.startsWith('https://'))setAvatar(state.avatar,src);
     }
@@ -889,9 +1005,13 @@ body:has([data-sp-discuss]) .pswp.pswp--open{display:block!important;position:fi
       state.mid=player.querySelector('.bpx-player-control-bottom-center');
       state.ro ||= new ResizeObserver(()=>{if(!signal.aborted)layoutControls(state)});
       for(const el of [player,state.mid])if(el)state.ro.observe(el);
-      layoutControls(state)
     }
 
+    if(!state.uiReady)state.uiReady=preparePlayer(d,player);
+    if(!state.comment?.isConnected||state.comment.ownerDocument!==d)state.comment=cacheComments(d);
+    const cm=state.comment;
+    if(discuss&&cm&&!cm.hasAttribute('data-sp-discuss')){cm.dataset.spDiscuss='';cm.inert=false;cm.removeAttribute('aria-hidden')}
+    if(!v)return;
     if(state.video!==v){
       state.video=v;
       v.addEventListener('playing',()=>{
@@ -907,13 +1027,16 @@ body:has([data-sp-discuss]) .pswp.pswp--open{display:block!important;position:fi
       
     }
     state.bindMedia?.();
-    if(!started&&(v.readyState>=1||v.error)){
+    if(!started&&(v.readyState>=1||v.error)&&(state.uiReady||v.error||performance.now()-state.entered>=550)){
       started=true;
       const t=item.position;
       if(t>0&&t<v.duration-1&&Math.abs(v.currentTime-t)>.25)v.currentTime=t;
-      f.style.opacity='1';f.style.pointerEvents='auto';msg.remove();box.querySelector(':scope > img')?.remove();v.play().catch(()=>{});wake(); 
+      f.style.opacity='1';f.style.pointerEvents='auto';
+      v.play().catch(()=>{});
+      if(msg.isConnected){msg.remove();box.querySelector(':scope > img')?.remove()}
+      wake()
     }
-    if(started)prepareNext(state)
+    if(started&&(!state.sliding||ready?.revisit))prepareNext(state)
   }
   f.addEventListener('load',poll,{signal});
   function poll(){
@@ -924,7 +1047,12 @@ body:has([data-sp-discuss]) .pswp.pswp--open{display:block!important;position:fi
   }
   poll();
   const timeout=setTimeout(()=>{
-    if(!started){f.style.opacity='1';f.style.pointerEvents='auto';msg.style.pointerEvents='none';msg.textContent='播放器加载较慢，可打开原视频或切到下一条。';wake()}
+    if(!started){
+      f.style.opacity='1';f.style.pointerEvents='auto';msg.style.pointerEvents='none';
+      msg.textContent='播放器加载较慢，可打开原视频或切到下一条。';
+      if(!msg.isConnected)box.append(msg);
+      wake()
+    }
   },9500);
   signal.addEventListener('abort',()=>{
     for(const timer of [probe,timeout,burstTimer,pauseTimer])clearTimeout(timer);
@@ -974,7 +1102,7 @@ function open(){
 }
 function close(){
   if(!dlg.open)return;
-  session++;busy=false;scope.abort();clearPool();stop();clearTimeout(fade);
+  session++;busy=false;scope.abort();clearPool();stop();clearTimeout(fade);clearTimeout(leaveTimer);leaveTimer=0;
   syncRest(false);
   if(!priorFullscreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
   stage.replaceChildren();dlg.close();
@@ -984,6 +1112,14 @@ $('launch').onclick=open;$('exit').onclick=close;
 
 dlg.oncancel=e=>{e.preventDefault();panel.hidden?close():dismiss()};
 document.documentElement.append(host);
+// Bilibili's web fullscreen changes the body class without entering the Fullscreen API.
+function syncLauncher(){
+  const hide=!!document.fullscreenElement||document.body.matches('.webscreen-fix,.player-mode-webfullscreen,.player-mode-fullscreen');
+  if($('launch').hidden!==hide)$('launch').hidden=hide
+}
+new MutationObserver(syncLauncher).observe(document.body,{attributes:true,attributeFilter:['class']});
+document.addEventListener('fullscreenchange',syncLauncher);
+syncLauncher();
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
  if(msg.op==='toggle'){dlg.open?close():open();reply(true)}
 });

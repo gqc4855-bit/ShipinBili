@@ -8,7 +8,7 @@
   function hold(v){
     if(!(v instanceof HTMLMediaElement))return;
     if(v.autoplay)v.autoplay=false;
-    if(v.preload!=='auto')v.preload='auto';
+    if(!v.currentSrc.startsWith('blob:')&&v.preload!=='auto')v.preload='auto';
     if(!v.paused)v.pause()
   }
   function defer(){
